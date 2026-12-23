@@ -56,13 +56,21 @@ partial class Guide {
         };
         foreach(string id in new[]{"One","Two"})
             Btn(id).Click+=(s,e)=>{input.Text=(string)((Button)s).Content;input.CaretIndex=input.Text.Length;Get<StackPanel>("Samples").Visibility=Visibility.Collapsed;input.Focus();};
-        window.Loaded+=delegate{input.Focus();};
+        window.Loaded+=delegate{
+            window.Top=Math.Max(area.Top,area.Bottom-window.ActualHeight-8);
+            input.Focus();
+        };
         SetupDemo();
     }
     partial void SetupDemo();
     [STAThread] static void Main(string[] args){
         var app=new Application();
         var guide=new Guide();
+        if(Array.IndexOf(args,"--test")>=0){
+            try { guide.Test(); }
+            catch(Exception ex){ File.WriteAllText("test.log",ex.ToString()); Environment.ExitCode=1; }
+            return;
+        }
         app.Run(guide.window);
     }
 }
