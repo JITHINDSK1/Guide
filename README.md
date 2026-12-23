@@ -13,6 +13,12 @@ Guide draws a click-through blue cursor with a pulsing ring and typed instructio
 3. To ask about a specific spot, type a question, hover your mouse over the target without clicking and press **Ctrl + Shift + Enter**. A blank question asks what the control does. Only the screenshot sent locally to Qwen gets a magenta ring. A short answer appears at that spot for 12 seconds. The full answer stays in Guide.
 4. **Point to Search** locates an exact visible accessible name. **Point to 640, 450** marks a primary-screen pixel position without a model call.
 
+## Launch and search
+
+Type **Brave** or **Open Brave and search for Windows keyboard shortcuts**. A plain **Search for city maps** also uses Brave and submits the query to the configured search provider. No model warm-up or slash command is required.
+
+For other desktop apps try **Open** followed by the exact Start Menu shortcut name. Guide checks the search field, verifies a matching installed shortcut and uses the shortcut when Windows hides its result labels. A missing match prompts for a different name. Apps without a .lnk shortcut may be missed. Built-in quick launches still use direct paths.
+
 ## Desktop actions
 
 **/drive Find and click Search** moves and clicks the real pointer after approval. Focus the app, summon Guide and check the proposed target first. **/do Find the search button** previews each step and asks before acting. Guide uses Windows accessibility to invoke buttons, select items or focus editable controls. For unsupported controls it can ask you to click. Qwen may misidentify controls. Both modes work in one target window for up to six steps. This is not background multitasking. Changing focus can stop the task. Typing still uses the focused Windows field.

@@ -41,6 +41,14 @@ partial class Guide {
         Check(TelegramRequest("Explain Telegram")==null,"Question");
         Check(IsDesktop("/guide Find Search") && IsDesktop("Show me how to save") && IsDesktop("Point to Search"),"Coaching routes");
         Check(IsDesktop("/drive Click Search") && NormalizeMotion("Move the mouse to 600, 350")=="Move to 600, 350","Physical drive");
+        string app,query;
+        Check(ParseLaunch("Brave",out app,out query) && app=="Brave" && query==null,"Bare Brave");
+        Check(ParseLaunch("Can you launch Brave and perform a web search for Windows keyboard shortcuts",out app,out query) && query=="Windows keyboard shortcuts","Compound search");
+        Check(ParseLaunch("search for city maps in Brave",out app,out query) && query=="city maps","Search suffix");
+        Check(ParseLaunch("open Brave and search cats",out app,out query) && query=="cats","Simple search");
+        Check(ParseLaunch("open ExampleMissingGuideApp",out app,out query) && Shortcut(app)==null,"Missing application");
+        Check(!ParseLaunch("what is Brave?",out app,out query),"Question");
+        Check(!ParseLaunch("Open Telegram in Brave",out app,out query),"Keep Telegram route");
         Show("Thinking…");
         Snapshot("task");
         Dismiss();

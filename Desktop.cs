@@ -216,7 +216,8 @@ partial class Guide {
         return Regex.Replace(text,@"^move to (?:the )?(?:center|centre|middle)(?: of (?:the )?screen)?[.!]?$","Move to "+(GetSystemMetrics(0)/2)+", "+(GetSystemMetrics(1)/2),RegexOptions.IgnoreCase);
     }
     static bool IsDesktop(string text){
-        return TelegramRequest(text)!=null || Regex.IsMatch(text,@"^(?:/drive |/do |/guide |show me how to |point to |(?:click|type|move to|move mouse to|move cursor to) .+|open brave$)",RegexOptions.IgnoreCase);
+        string app,query;
+        return ParseLaunch(text,out app,out query) || TelegramRequest(text)!=null || Regex.IsMatch(text,@"^(?:/drive |/do |/guide |show me how to |point to |(?:click|type|move to|move mouse to|move cursor to) .+|open brave$)",RegexOptions.IgnoreCase);
     }
     async Task Desktop(string text,int run){
         if(!RegisterHotKey(handle,2,0x4000,27))throw new Exception("Can't reserve Esc. Close conflicting shortcuts.");
@@ -226,7 +227,9 @@ partial class Guide {
         try{
             var motion=Regex.Match(text,@"^move to \(?(\d+)[, ]+(\d+)\)?[.!]?$",RegexOptions.IgnoreCase);
             var tg=TelegramRequest(text);
-            if(motion.Success){
+            string app,query;
+            if(ParseLaunch(text,out app,out query))result=await OpenFromSearch(app,query,run);
+            else if(motion.Success){
                 var dest=new XY{x=int.Parse(motion.Groups[1].Value),y=int.Parse(motion.Groups[2].Value)};
                 if(dest.x>=GetSystemMetrics(0)||dest.y>=GetSystemMetrics(1))throw new Exception("Outside primary screen.");
                 var focus=GetForegroundWindow();
@@ -235,9 +238,7 @@ partial class Guide {
                 await Glide(focus,dest,false,run,this);
                 result="Mouse moved to "+dest.x+", "+dest.y;
             }else if(tg!=null)result=await Telegram(tg,run);
-            else if(text.Equals("open brave",StringComparison.OrdinalIgnoreCase)){
-                Process.Start(Brave());result="Started Brave";
-            }else{
+            else{
                 var h=previous;
                 if(h==IntPtr.Zero || !IsWindowVisible(h) || IsIconic(h) || GetWindowTextLength(h)==0)
                     throw new Exception("Focus an app, then press Ctrl + Alt + G.");
