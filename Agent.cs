@@ -16,15 +16,13 @@ partial class Guide {
     bool active;
     int generation;
     string pending;
-    readonly DispatcherTimer idle=new DispatcherTimer{Interval=TimeSpan.FromMinutes(5)};
+
     void Reset(){
-        idle.Stop();
+
         generation++;
         StopControl();
         Btn("Confirm").Content="Open";
         active=false;pending=null;
-        if(worker!=null)worker.Dispose();
-        worker=null;
     }
     void Dismiss(){
         HidePointer();
@@ -44,11 +42,11 @@ partial class Guide {
         Get<DockPanel>("TaskPanel").Visibility=Visibility.Visible;
         Btn("Confirm").Visibility=pending==null?Visibility.Collapsed:Visibility.Visible;
         Btn("StopTask").Content=active?"\uE71A":"\uE711";
-        Btn("StopTask").ToolTip=active?"Stop and unload Qwen":"Dismiss";
+        Btn("StopTask").ToolTip=active?"Stop task":"Dismiss";
     }
     partial void SetupAgent(){
-        idle.Tick+=delegate{if(!active)ResetWorker();};
-        window.Closed+=delegate{Reset();};
+
+        window.Closed+=delegate{Reset();ResetWorker();};
         Get<DockPanel>("TaskPanel").IsVisibleChanged+=delegate{
             if(Get<DockPanel>("TaskPanel").Visibility==Visibility.Collapsed)
                 Get<Border>("Handle").Background=new System.Windows.Media.SolidColorBrush(
@@ -70,7 +68,7 @@ partial class Guide {
         };
     }
     void ResetWorker(){
-        idle.Stop();
+
         if(worker!=null)worker.Dispose();
         worker=null;
     }
@@ -128,7 +126,7 @@ partial class Guide {
     }
     void Warm(){
         if(active)return;
-        if(worker!=null && worker.Loaded){Show("Qwen ready");return;}
+        if(worker!=null && worker.Loaded){Show("Qwen ready · "+worker.Weights+" MiB weights on GPU");return;}
         Submit(false,true);
     }
     async void Submit(bool screen,bool warm=false,bool point=false){
@@ -150,11 +148,12 @@ partial class Guide {
         pending=null;
         if(!warm)input.Clear();
         input.Focus();
+        if(!screen && !warm)text=NormalizeMotion(text);
         var direct=screen?null:Direct(text);
         if(direct!=null){Launch(direct);return;}
         int current=++generation;
         active=true;
-        idle.Stop();
+
         try{
             if(!screen && !warm && IsDesktop(text)){await Desktop(text,current);return;}
             string image=null;
@@ -168,7 +167,7 @@ partial class Guide {
             }
             if(worker==null)worker=new Qwen();
             Show(worker.Loaded?(screen?"Reading screen…":"Thinking…"):"Loading Qwen 3.5 · 9B…");
-            var answer=await worker.Ask(text,image);
+            var answer=await worker.Ask(text,image,false,false,()=>current==generation);
             if(current!=generation)return;
             if(point && answer.Length>0){
                 await PointTo(spot,answer.Length>115?answer.Substring(0,112)+"…":answer,current);
@@ -179,8 +178,8 @@ partial class Guide {
                 hide.Start();
             }
             active=false;
-            idle.Start();
-            if(warm){Show("Qwen ready");return;}
+
+            if(warm){Show("Qwen ready · "+worker.Weights+" MiB weights on GPU");return;}
             pending=screen?null:Target(answer);
             Show(pending!=null?"Open "+pending+"?":answer.Length==0?"No answer. Try again.":answer);
         }catch(Exception ex){

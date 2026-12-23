@@ -59,7 +59,7 @@ partial class Guide {
         var hide=new MenuItem{Header="Minimize"};
         var quit=new MenuItem{Header="Quit Guide"};
         var unload=new MenuItem{Header="Unload Qwen"};
-        unload.Click+=delegate{Dismiss();Reset();};
+        unload.Click+=delegate{Dismiss();Reset();ResetWorker();Show("Qwen unloaded");};
         var warm=new MenuItem{Header="Warm up Qwen"};
         warm.Click+=delegate{Warm();};
         menu.Items.Add(warm);
@@ -107,7 +107,11 @@ partial class Guide {
             catch(Exception ex){ File.WriteAllText("test.log",ex.ToString()); Environment.ExitCode=1; }
             return;
         }
-        if(Array.IndexOf(args,"--warm")>=0)guide.window.Loaded+=delegate{guide.Warm();};
-        app.Run(guide.window);
+        bool first;
+        using(var instance=new System.Threading.Mutex(true,@"Local\GuideDesktopQwen",out first)){
+            if(!first)return;
+            guide.window.Loaded+=delegate{guide.Warm();};
+            app.Run(guide.window);
+        }
     }
 }

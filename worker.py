@@ -27,7 +27,13 @@ import torch, comfy.sd
 import numpy as np
 from PIL import Image
 
+import comfy.model_management as mm
+# Prefer GPU weights within the existing ComfyUI inference reserve, in this process only.
+if torch.cuda.is_available():
+    mm.NUM_STREAMS = 0
 clip = comfy.sd.load_clip(ckpt_paths=[str(model)])
+if torch.cuda.is_available():
+    clip.patcher.set_model_compute_dtype(torch.float16)
 policy = """You are Guide, a local Windows assistant. If asked to launch a supported app or folder, respond ONLY with one exact command from this list:
 OPEN calculator
 OPEN notepad
@@ -66,4 +72,4 @@ if __name__ == "__main__":
             picture = Image.open(io.BytesIO(base64.b64decode(item.pop("screen"))))
         answer = infer(item["text"], picture, item.get("plan",False), item.get("teach", False))
         del picture
-        print(json.dumps({"answer":answer,"seconds":round(time.monotonic()-start,2)}), file=output, flush=True)
+        print(json.dumps({"answer":answer,"pid":os.getpid(),"weights":clip.patcher.loaded_size()//1048576,"vram":torch.cuda.memory_allocated()//1048576 if torch.cuda.is_available() else 0,"seconds":round(time.monotonic()-start,2)}), file=output, flush=True)
