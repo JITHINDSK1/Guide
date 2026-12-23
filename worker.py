@@ -9,15 +9,19 @@ root = Path(os.environ["LOCALAPPDATA"]) / "Comfy-Desktop"
 comfy = Path(os.getenv("GUIDE_COMFY", root / "ComfyUI-Installs/ComfyUI/ComfyUI"))
 model = Path(os.getenv("GUIDE_MODEL", root / "ComfyUI-Shared/models/text_encoders/qwen3.5_9b_w4a8_gptq.safetensors"))
 sys.path.insert(0, str(comfy))
-import threading, queue
-requests = queue.Queue()
-def receive():
-    for line in sys.stdin.buffer:
-        requests.put(json.loads(line.decode("utf-8-sig")))
-    os._exit(0)
+import threading, ctypes, msvcrt
+
+def watch_parent():
+    # Never hold a blocking Windows stdin read while PyTorch loads native DLLs.
+    pipe = ctypes.c_void_p(msvcrt.get_osfhandle(0))
+    peek = ctypes.windll.kernel32.PeekNamedPipe
+    while True:
+        time.sleep(0.5)
+        if not peek(pipe, None, 0, None, None, None):
+            os._exit(0)
 
 if __name__ == "__main__":
-    threading.Thread(target=receive, daemon=True).start()
+    threading.Thread(target=watch_parent, daemon=True).start()
 
 import torch, comfy.sd
 import numpy as np
@@ -45,13 +49,12 @@ def infer(prompt, picture=None):
 
 if __name__ == "__main__":
     print('{"ready":true}', file=output, flush=True)
-    while True:
-        item = requests.get()
+    for line in sys.stdin.buffer:
+        item = json.loads(line.decode("utf-8-sig"))
+        del line
         start = time.monotonic()
         picture = None
-        if item.get("test"):
-            picture = Image.new("RGB",(448,336),"blue")
-        elif item.get("screen"):
+        if item.get("screen"):
             import io, base64
             picture = Image.open(io.BytesIO(base64.b64decode(item.pop("screen"))))
         answer = infer(item["text"], picture)

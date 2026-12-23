@@ -31,28 +31,23 @@ partial class Guide {
         Check(Math.Abs(bar.ActualWidth-250)<=1 && Math.Abs(bar.ActualHeight-38)<=1,"Idle pill dimensions "+bar.RenderSize);
         var grip=Get<Border>("MoveGrip");
         Check(grip.ActualWidth>=21 && grip.ActualHeight>=37 && grip.IsHitTestVisible,"Drag grip target");
-        Submit();
-        Check(!active,"Empty request");
-        input.Text="Open my latest project in VS Code";
-        Submit();
-        Advance();TogglePause();Advance();
-        Check(ticks==1 && paused,"Pause");
-        TogglePause();Advance();
-        Check(ticks==2,"Resume");
-        input.Text="Find the newest PDF in Downloads";
-        Submit();
-        Check(ticks==0 && steps[0].StartsWith("Changing"),"Redirect");
-        for(int i=0;i<45;i++)Advance();
-        var progress=(ScaleTransform)Get<Border>("Progress").RenderTransform;
-        progress.BeginAnimation(ScaleTransform.ScaleXProperty,null);
-        progress.ScaleX=ticks/90.0;
+
+        Check(Direct("Open Calculator")=="calculator" && Direct("start VS Code")=="vscode","Launch map");
+        Check(Direct("Open Calculator & dir")==null && Target("OPEN notepad extra")==null,"Reject unexpected arguments");
+        Check(File.Exists(AppPath("calculator")),"Windows Calculator");
+        Show("Thinking…");
         Snapshot("task");
-        Check(Math.Abs(bar.ActualHeight-73)<=2,"Compact progress row "+bar.RenderSize);
-        Finish(false);
-        Check(!timer.IsEnabled && !active,"Stop");
-        input.Text="Another demo";
-        Submit();
-        for(int i=0;i<90;i++)Advance();
-        Check(!active && Get<TextBlock>("Status").Text.StartsWith("Demo complete"),"Completion");
+        Dismiss();
+        Check(!active && Get<DockPanel>("TaskPanel").Visibility==Visibility.Collapsed,"Dismiss");
+    }
+    static async System.Threading.Tasks.Task Probe(){
+        using(var q=new Qwen()){
+            var result=await q.Ask("Please launch the calculator for me",null);
+            File.WriteAllText("probe.log",result);
+            if(Target(result)!="calculator")throw new Exception("Unexpected action "+result);
+            var answer=await q.Ask("What text do you see? Read it exactly.",Convert.ToBase64String(File.ReadAllBytes("idle.png")));
+            File.AppendAllText("probe.log",Environment.NewLine+answer);
+            if(!answer.ToLowerInvariant().Contains("control computer"))throw new Exception("Image test returned "+answer);
+        }
     }
 }

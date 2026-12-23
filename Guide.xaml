@@ -34,28 +34,22 @@
       </Path.Style>
      </Path>
     </Border>
-    <Button DockPanel.Dock="Right" Name="Send" ToolTip="Run UI demo (Enter)" Width="30" AutomationProperties.Name="Submit">
+    <Button DockPanel.Dock="Right" Name="Send" ToolTip="Enter to ask · Ctrl+Enter includes the primary screen" Width="30" AutomationProperties.Name="Submit">
      <Path Stroke="#E1E2E3" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M1,7 L7,1 L13,7 M7,1 L7,15"/>
     </Button>
     <Grid Margin="0,0,6,0">
      <TextBlock Name="Hint" Margin="2,0,0,1" Foreground="#F2F2F2" FontSize="14" FontWeight="Medium" Text="Control computer" IsHitTestVisible="False"/>
-     <TextBox Name="Input" AutomationProperties.Name="Control computer demo" MaxLength="500" Foreground="White" FontSize="14" CaretBrush="White" Background="Transparent" BorderThickness="0" Padding="0" VerticalContentAlignment="Center"/>
+     <TextBox Name="Input" AutomationProperties.Name="Control computer" MaxLength="500" Foreground="White" FontSize="14" CaretBrush="White" Background="Transparent" BorderThickness="0" Padding="0" VerticalContentAlignment="Center"/>
     </Grid>
    </DockPanel>
    <StackPanel Name="Samples" Visibility="Collapsed" Margin="6,0,6,6">
-    <Button Name="One" Content="Open my latest project in VS Code"/>
-    <Button Name="Two" Content="Find the newest PDF in Downloads"/>
+    <Button Name="One" Content="Open Calculator"/>
+    <Button Name="Two" Content="What is the capital of Japan?"/>
    </StackPanel>
    <DockPanel Name="TaskPanel" Visibility="Collapsed" Margin="14,0,5,5">
     <Button DockPanel.Dock="Right" Name="StopTask" FontFamily="Segoe MDL2 Assets" Content="&#xE71A;"/>
-    <Button DockPanel.Dock="Right" Name="Pause" FontFamily="Segoe MDL2 Assets" Content="&#xE769;"/>
-    <Ellipse Name="Dot" Width="6" Height="6" Fill="#89B7FF" Margin="1,0,8,0"/>
-    <StackPanel VerticalAlignment="Center" Margin="0,0,5,0">
-     <TextBlock Name="Status" Foreground="#E1E4E8" FontSize="12" TextTrimming="CharacterEllipsis"/>
-     <Border Height="2" Margin="0,4,0,0" Background="#27FFFFFF" CornerRadius="1">
-      <Border Name="Progress" Background="#A5C9FF" CornerRadius="1" RenderTransformOrigin="0,0"><Border.RenderTransform><ScaleTransform ScaleX="0"/></Border.RenderTransform></Border>
-     </Border>
-    </StackPanel>
+    <Button DockPanel.Dock="Right" Name="Confirm" Content="Open" Foreground="#B9DBFF" Visibility="Collapsed"/>
+    <TextBox Name="Status" Foreground="#F1F4FA" Background="Transparent" BorderThickness="0" FontSize="13" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="190" MinHeight="30" VerticalContentAlignment="Center" VerticalScrollBarVisibility="Auto" Margin="0,0,3,0"/>
    </DockPanel>
 
   </StackPanel>

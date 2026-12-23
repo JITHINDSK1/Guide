@@ -41,7 +41,7 @@ partial class Guide {
                 return IntPtr.Zero;
             });
             if(RegisterHotKey(handle,1,0x4003,0x47)){
-                window.Title="Guide · UI demo (Ctrl + Alt + G)";
+                window.Title="Guide · Qwen 3.5 (Ctrl + Alt + G)";
                 window.Closed+=delegate { UnregisterHotKey(handle,1); };
             }
         };
@@ -51,9 +51,15 @@ partial class Guide {
             if(e.LeftButton==MouseButtonState.Pressed)window.DragMove();
         };
         var menu=new ContextMenu();
-        var examples=new MenuItem{Header="Try a demo"};
+        var examples=new MenuItem{Header="Examples"};
         var hide=new MenuItem{Header="Minimize"};
         var quit=new MenuItem{Header="Quit Guide"};
+        var unload=new MenuItem{Header="Unload Qwen"};
+        unload.Click+=delegate{Dismiss();Reset();};
+        var warm=new MenuItem{Header="Warm up Qwen"};
+        warm.Click+=delegate{Warm();};
+        menu.Items.Add(warm);
+        menu.Items.Add(unload);
         menu.Items.Add(examples);menu.Items.Add(hide);menu.Items.Add(quit);
         bar.ContextMenu=menu;
         window.PreviewMouseRightButtonUp+=(s,e)=>{
@@ -73,17 +79,21 @@ partial class Guide {
         window.Loaded+=delegate{
             input.Focus();
         };
-        SetupDemo();
+        SetupAgent();
     }
-    partial void SetupDemo();
+    partial void SetupAgent();
     [STAThread] static void Main(string[] args){
         var app=new Application();
         var guide=new Guide();
         if(Array.IndexOf(args,"--test")>=0){
-            try { guide.Test(); }
+            try {
+                guide.Test();
+                if(Array.IndexOf(args,"--probe")>=0)System.Threading.Tasks.Task.Run(new Func<System.Threading.Tasks.Task>(Probe)).GetAwaiter().GetResult();
+            }
             catch(Exception ex){ File.WriteAllText("test.log",ex.ToString()); Environment.ExitCode=1; }
             return;
         }
+        if(Array.IndexOf(args,"--warm")>=0)guide.window.Loaded+=delegate{guide.Warm();};
         app.Run(guide.window);
     }
 }
