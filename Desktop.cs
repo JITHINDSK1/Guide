@@ -282,12 +282,12 @@ partial class Guide {
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowTextLength(IntPtr h);
 
-    async Task<string> Plan(IntPtr h,string goal,int run,bool teach=false,bool drive=false){
+    async Task<string> Plan(IntPtr h,string goal,int run,bool teach=false,bool drive=false,string remaining=null){
         if(worker==null)worker=new Qwen();
         string history="";
         for(int i=0;i<6;i++){
             CheckRun(run);Guard(h);
-            Show("Looking at "+AppName(h)+" · Esc stops");
+            Show(remaining==null?"Looking at "+AppName(h)+" · Esc stops":"Planning step "+(i+1)+" · "+remaining);
             window.Opacity=0;
             string frame;
             try{
@@ -298,6 +298,7 @@ partial class Guide {
             var step=await worker.Ask("Goal: "+goal+"\nPrevious steps: "+history,frame,true,teach,()=>run==generation);
             CheckRun(run);Guard(h);
             var click=Regex.Match(step,@"^CLICK (\d{1,4})[ ,]+(\d{1,4})(?:\s+(.+))?$");
+            if(remaining!=null && step.StartsWith("TYPE ",StringComparison.Ordinal))return "Paused. Complete any sign-in yourself before continuing.";
             bool type=step.StartsWith("TYPE ",StringComparison.Ordinal);
             if(!click.Success && !type)return step.Length==0?"No action found.":step;
             XY point=new XY();

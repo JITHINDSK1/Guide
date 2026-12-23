@@ -19,6 +19,8 @@ Type **Brave** or **Open Brave and search for Windows keyboard shortcuts**. A pl
 
 For other desktop apps try **Open** followed by the exact Start Menu shortcut name. Guide checks the search field, verifies a matching installed shortcut and uses the shortcut when Windows hides its result labels. A missing match prompts for a different name. Apps without a .lnk shortcut may be missed. Built-in quick launches still use direct paths.
 
+For a multi-step search, try **Open Brave and search for Coursera and open my profile in it**. Guide searches for Coursera, checks that results appeared, then passes the remaining task to local Qwen with a primary-screen snapshot. Review each proposed click. Sign in yourself if prompted. Quote the full search phrase to keep action words inside it. The splitter recognizes common action phrases and can miss unfamiliar wording.
+
 ## Desktop actions
 
 **/drive Find and click Search** moves and clicks the real pointer after approval. Focus the app, summon Guide and check the proposed target first. **/do Find the search button** previews each step and asks before acting. Guide uses Windows accessibility to invoke buttons, select items or focus editable controls. For unsupported controls it can ask you to click. Qwen may misidentify controls. Both modes work in one target window for up to six steps. This is not background multitasking. Changing focus can stop the task. Typing still uses the focused Windows field.

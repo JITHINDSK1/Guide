@@ -49,6 +49,15 @@ partial class Guide {
         Check(ParseLaunch("open ExampleMissingGuideApp",out app,out query) && Shortcut(app)==null,"Missing application");
         Check(!ParseLaunch("what is Brave?",out app,out query),"Question");
         Check(!ParseLaunch("Open Telegram in Brave",out app,out query),"Keep Telegram route");
+        Check(ParseLaunch("open brave and search for coursera and open my profile in it",out app,out query),"Coursera launch");
+        var course=SplitSearch(query);
+        Check(course.Terms=="coursera" && course.Next=="open my profile in it" && course.Goal().Contains(course.Next),"Search and navigate");
+        Check(SplitSearch("research and development").Next==null,"Conjunction literal");
+        Check(SplitSearch("free and open source tools").Next==null,"Open source literal");
+        Check(SplitSearch("dogs and cats, then open the first result").Terms=="dogs and cats","Comma split");
+        Check(SplitSearch("Java and then click Documentation").Next=="click Documentation","Follow-up");
+        Check(ParseLaunch("search for \"click and open\" and visit the website",out app,out query) && SplitSearch(query).Terms=="click and open","Quoted search");
+        Check(SplitSearch("music and art").Terms=="music and art","Unchanged simple search");
         Show("Thinking…");
         Snapshot("task");
         Dismiss();

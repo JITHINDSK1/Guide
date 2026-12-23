@@ -74,11 +74,11 @@ partial class Guide {
         var m=Regex.Match(text,@"^(?:(?:open|launch|start|use|go to|run|bring up)\s+(?:up\s+)?(?:the\s+)?)?brave(?: browser)?(?:[ ,]+(?:(?:and|then|and then|and then please)\s+)?(?:do a |perform a )?(?:web )?(?:search up|search(?: the web)?(?: for)?|look up|google|find)\s+(.+))?[.!?]?$",RegexOptions.IgnoreCase);
         if(m.Success){
             app="Brave";
-            if(m.Groups[1].Success)query=m.Groups[1].Value.Trim().Trim('"');
+            if(m.Groups[1].Success)query=m.Groups[1].Value.Trim();
             return true;
         }
         m=Regex.Match(text,@"^(?:search(?: the web)?(?: for)?|look up|google)\s+(.+?)(?:\s+(?:in|on|using|with)\s+brave(?: browser)?)?$",RegexOptions.IgnoreCase);
-        if(m.Success){app="Brave";query=m.Groups[1].Value.Trim().Trim('"');return true;}
+        if(m.Success){app="Brave";query=m.Groups[1].Value.Trim();return true;}
         if(TelegramRequest(text)!=null)return false;
         m=Regex.Match(text,@"^(?:open|start|launch|run)\s+(?:up\s+)?(?:the\s+)?([\p{L}\d][\p{L}\d ._+#()'-]{0,65})[!?]?$",RegexOptions.IgnoreCase);
         if(!m.Success){
@@ -121,7 +121,8 @@ partial class Guide {
             Regex.IsMatch(e.Current.Name+" "+e.Current.AutomationId,@"address|omnibox|location bar",RegexOptions.IgnoreCase);
     }
     async Task<string> OpenFromSearch(string name,string query,int run){
-        Show("Windows Search · "+name);
+        var task=String.IsNullOrWhiteSpace(query)?null:SplitSearch(query);
+        Show(task!=null && task.Next!=null?"Search: "+task.Terms+"\nNext: "+task.Next:"Windows Search · "+name);
         var h=await SearchWindows(name,run);
         await Task.Delay(620);CheckRun(run);Guard(h);
         var verified=await Task.Run(()=>QueryMatches(h,name));
@@ -165,7 +166,10 @@ partial class Guide {
         }
         if(Front()!="brave")throw new Exception("Brave didn't come forward. Bring it into focus and retry.");
         if(String.IsNullOrWhiteSpace(query))return "Brave is open";
-        return await WebSearch(GetForegroundWindow(),query,run);
+        var browser=GetForegroundWindow();
+        var submitted=await WebSearch(browser,task.Terms,run);
+        if(task.Next==null)return submitted;
+        return await ContinueSearch(browser,task,run);
     }
     async Task<string> WebSearch(IntPtr browser,string query,int run){
         if(query.Any(Char.IsControl))throw new Exception("Use a one-line search.");
