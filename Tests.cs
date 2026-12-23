@@ -24,9 +24,11 @@ partial class Guide {
         if(!ok)throw new Exception(label);
     }
     void Test(){
+        var area=SystemParameters.WorkArea;
+        Check(window.Top==area.Top && Math.Abs(window.Left+window.Width/2-area.Left-area.Width/2)<1,"Top center");
         Snapshot("idle");
         var bar=Get<Border>("Handle");
-        Check(Math.Abs(bar.ActualWidth-298)<=1 && Math.Abs(bar.ActualHeight-44)<=1,"Idle pill dimensions "+bar.RenderSize);
+        Check(Math.Abs(bar.ActualWidth-250)<=1 && Math.Abs(bar.ActualHeight-38)<=1,"Idle pill dimensions "+bar.RenderSize);
         Submit();
         Check(!active,"Empty request");
         input.Text="Open my latest project in VS Code";
@@ -43,7 +45,7 @@ partial class Guide {
         progress.BeginAnimation(ScaleTransform.ScaleXProperty,null);
         progress.ScaleX=ticks/90.0;
         Snapshot("task");
-        Check(Math.Abs(bar.ActualHeight-80)<=2,"Compact progress row "+bar.RenderSize);
+        Check(Math.Abs(bar.ActualHeight-73)<=2,"Compact progress row "+bar.RenderSize);
         Finish(false);
         Check(!timer.IsEnabled && !active,"Stop");
         input.Text="Another demo";

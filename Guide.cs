@@ -30,9 +30,9 @@ partial class Guide {
             window=(Window)XamlReader.Load(stream);
         input=Get<TextBox>("Input");
         var area=SystemParameters.WorkArea;
-        window.Width=Math.Min(area.Width,322);
+        window.Width=Math.Min(area.Width,window.Width);
         window.Left=area.Left+(area.Width-window.Width)/2;
-        window.SizeChanged+=(s,e)=>window.Top=Math.Max(area.Top,Math.Min(area.Bottom-8, e.PreviousSize.Height>0 ? window.Top+e.PreviousSize.Height : area.Bottom-8)-e.NewSize.Height);
+        window.Top=area.Top;
         window.SourceInitialized+=delegate {
             var source=(HwndSource)PresentationSource.FromVisual(window);
             handle=source.Handle;
@@ -68,7 +68,6 @@ partial class Guide {
         foreach(string id in new[]{"One","Two"})
             Btn(id).Click+=(s,e)=>{input.Text=(string)((Button)s).Content;input.CaretIndex=input.Text.Length;Get<StackPanel>("Samples").Visibility=Visibility.Collapsed;input.Focus();};
         window.Loaded+=delegate{
-            window.Top=Math.Max(area.Top,area.Bottom-window.ActualHeight-8);
             input.Focus();
         };
         SetupDemo();
