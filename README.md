@@ -15,9 +15,9 @@ Guide draws a click-through blue cursor with a pulsing ring and typed instructio
 
 ## Desktop actions
 
-**/do Find the search button** previews each step and asks before acting. Guide uses Windows accessibility to invoke buttons, select items or focus editable controls. For unsupported controls it can ask you to click. Qwen may misidentify controls. Both modes work in one target window for up to six steps. This is not background multitasking. Changing focus can stop the task. Typing still uses the focused Windows field.
+**/drive Find and click Search** moves and clicks the real pointer after approval. Focus the app, summon Guide and check the proposed target first. **/do Find the search button** previews each step and asks before acting. Guide uses Windows accessibility to invoke buttons, select items or focus editable controls. For unsupported controls it can ask you to click. Qwen may misidentify controls. Both modes work in one target window for up to six steps. This is not background multitasking. Changing focus can stop the task. Typing still uses the focused Windows field.
 
-- **Click Search** immediately tries the exact named control. **Move to 640, 450** moves Guide’s visual pointer.
+- **Click Search** physically clicks one exact accessible match. **Move mouse to center** and **Move to 640, 450** move the real Windows cursor immediately, even while Qwen is starting. Move the mouse yourself or press Esc to stop.
 - **Type Hello there** types a single line in the previously focused field without pressing Enter.
 - **Open Telegram in Brave** opens Telegram Web. **/telegram Study Team** tries to select a unique chat via accessible controls. Sign in yourself first. It cannot verify an inaccessible page or ambiguous results.
 
@@ -26,7 +26,7 @@ Guide draws a click-through blue cursor with a pulsing ring and typed instructio
 
 - **Enter** asks a text question. **Ctrl + Enter** sends a single primary-screen snapshot with a question and returns text only. Screenshots are processed locally in memory.
 - Quick launches include Brave, Calculator, Notepad, Paint, Explorer, Downloads, Settings and VS Code.
-- Drag the top-left grip. Right-click for examples, model warm-up, unload, minimize or quit. Cold startup can take over a minute. The model unloads after five idle minutes. Each request is independent. Responses are capped at 96 generated tokens.
+- Drag the top-left grip. Right-click for examples, model warm-up, unload, minimize or quit. Cold startup can take over a minute. Qwen preloads at launch and stays warm until manual unload or quit. Cancellation discards results, so the next AI request may wait for an in-flight answer. A failed worker can restart. ComfyUI splits weights between GPU and RAM based on available memory. Right-click Unload Qwen to free memory before heavy GPU tasks. Each request is independent. Responses are capped at 96 generated tokens.
 
 ## Installation
 
@@ -41,4 +41,4 @@ Set those environment variables to absolute paths for other locations. Restart G
 
 ## Tests
 
-Run Guide.exe --test to render the previews and check the layout and launch mapping. Add --probe to run two real local model requests on a sample instruction and the rendered UI. The probe also requests a click prediction on the preview. It never clicks. Use --overlay-test to check the click-through pointer and invoke a temporary test button. The separate --input-test opens a temporary window, moves the real cursor, clicks and types sample text. Leave the mouse and keyboard idle during this test. See input-test.log. Check the exit code and probe.log for results. Failures write test.log.
+Run Guide.exe --test to render the previews and check the layout and launch mapping. Add --probe to run four real local model requests on a sample instruction and the rendered UI. The probe also requests a click prediction on the preview. It never clicks. Use --overlay-test to check the click-through pointer and invoke a temporary test button. The separate --input-test opens a temporary window, moves the real cursor, clicks and types sample text. Leave the mouse and keyboard idle during this test. See input-test.log. Check the exit code and probe.log for results. Failures write test.log.

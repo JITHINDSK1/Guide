@@ -40,6 +40,7 @@ partial class Guide {
         Check(TelegramRequest("Open Study Team in Telegram")=="Study Team","Chat shortcut");
         Check(TelegramRequest("Explain Telegram")==null,"Question");
         Check(IsDesktop("/guide Find Search") && IsDesktop("Show me how to save") && IsDesktop("Point to Search"),"Coaching routes");
+        Check(IsDesktop("/drive Click Search") && NormalizeMotion("Move the mouse to 600, 350")=="Move to 600, 350","Physical drive");
         Show("Thinking…");
         Snapshot("task");
         Dismiss();
@@ -48,7 +49,10 @@ partial class Guide {
     static async System.Threading.Tasks.Task Probe(){
         using(var q=new Qwen()){
             var result=await q.Ask("Please launch the calculator for me",null);
-            File.WriteAllText("probe.log",result);
+            int pid=q.Pid;
+            File.WriteAllText("probe.log",result+" PID "+pid+" weights "+q.Weights+" GPU MiB "+q.Vram+" seconds "+q.Seconds);
+            try{await q.Ask("discard",null,false,false,()=>false);throw new Exception("Stale request ran");}catch(OperationCanceledException){}
+            if(!q.Loaded)throw new Exception("Cancel lost worker");
             if(Target(result)!="calculator")throw new Exception("Unexpected action "+result);
             var answer=await q.Ask("What text do you see? Read it exactly.",Convert.ToBase64String(File.ReadAllBytes("idle.png")));
             File.AppendAllText("probe.log",Environment.NewLine+answer);
@@ -58,6 +62,8 @@ partial class Guide {
             var help=await q.Ask("Goal: Show me how to submit this command",Convert.ToBase64String(File.ReadAllBytes("idle.png")),true,true);
             File.AppendAllText("probe.log",Environment.NewLine+help);
             if(!System.Text.RegularExpressions.Regex.IsMatch(help,@"^CLICK [0-9]+[ ,]+[0-9]+ .+"))throw new Exception("Coaching format: "+help);
+            File.AppendAllText("probe.log",Environment.NewLine+"PID "+q.Pid+" weights "+q.Weights+" GPU MiB "+q.Vram+" seconds "+q.Seconds);
+            if(q.Pid!=pid || q.Vram==0)throw new Exception("GPU worker changed");
             if(!answer.ToLowerInvariant().Contains("control computer"))throw new Exception("Image test returned "+answer);
         }
     }
