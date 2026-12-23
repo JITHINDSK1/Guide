@@ -1,0 +1,281 @@
+using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Windows.Automation;
+using System.Windows;
+using System.Text.RegularExpressions;
+using System.Linq;
+
+partial class Guide {
+    [StructLayout(LayoutKind.Sequential)] struct XY {public int x,y;}
+    [StructLayout(LayoutKind.Sequential)] struct KeyPacket {
+        public ushort key,scan; public uint flags,time; public UIntPtr extra;
+    }
+    [StructLayout(LayoutKind.Sequential)] struct MousePacket {
+        public int x,y; public uint data,flags,time; public UIntPtr extra;
+    }
+    [StructLayout(LayoutKind.Explicit)] struct Payload {
+        [FieldOffset(0)] public KeyPacket key;
+        [FieldOffset(0)] public MousePacket mouse;
+    }
+    [StructLayout(LayoutKind.Sequential)] struct Packet {public uint type; public Payload data;}
+    [DllImport("user32.dll")] static extern uint SendInput(uint count,Packet[] items,int size);
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out XY pos);
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(XY point);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd,uint flag);
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out int pid);
+    static void SendPair(Packet down,Packet up){
+        if(SendInput(2,new[]{down,up},Marshal.SizeOf(typeof(Packet)))!=2)
+            throw new Exception("Windows blocked input.");
+    }
+    static string AppName(IntPtr h){
+        int pid; GetWindowThreadProcessId(h,out pid);
+        using(var p=Process.GetProcessById(pid))return p.ProcessName;
+    }
+    static void Guard(IntPtr target){
+        if(target==IntPtr.Zero || GetForegroundWindow()!=target || GetAsyncKeyState(27)<0 ||
+            GetAsyncKeyState(1)<0 || GetAsyncKeyState(17)<0 || GetAsyncKeyState(18)<0 || GetAsyncKeyState(91)<0)
+            throw new OperationCanceledException(GetForegroundWindow()!=target?"Stopped · focus changed":"Stopped · key or mouse pressed");
+    }
+    static void Unmoved(XY expected){
+        XY p; GetCursorPos(out p);
+        if(Math.Abs(p.x-expected.x)>3 || Math.Abs(p.y-expected.y)>3)
+            throw new OperationCanceledException("Stopped · mouse takeover");
+    }
+    static async Task Glide(IntPtr h,XY to,bool click,int run,Guide owner){
+        Guard(h);
+        XY from;GetCursorPos(out from);
+        XY last=from;
+        for(int i=1;i<=22;i++){
+            await Task.Delay(12);
+            owner.CheckRun(run); Guard(h); Unmoved(last);
+            double t=i/22.0; t=t*t*(3-2*t);
+            last=new XY{x=from.x+(int)Math.Round((to.x-from.x)*t),y=from.y+(int)Math.Round((to.y-from.y)*t)};
+            if(!SetCursorPos(last.x,last.y))throw new Exception("Cannot move the pointer.");
+        }
+        if(!click)return;
+        await Task.Delay(70);
+        owner.CheckRun(run); Guard(h); Unmoved(to);
+        if(GetAncestor(WindowFromPoint(to),2)!=h)throw new Exception("Target covered. Move Guide or the covering window.");
+        var down=new Packet();down.data.mouse.flags=2;
+        var up=down;up.data.mouse.flags=4;
+        SendPair(down,up);
+    }
+    void CheckRun(int run){
+        if(run!=generation)throw new OperationCanceledException();
+    }
+    static AutomationElement Editor(IntPtr h){
+        var e=AutomationElement.FocusedElement;
+        int pid; GetWindowThreadProcessId(h,out pid);
+        if(e==null || e.Current.ProcessId!=pid || e.Current.IsPassword ||
+            (e.Current.ControlType!=ControlType.Edit && e.Current.ControlType!=ControlType.Document))
+            throw new Exception("Select an editable text field first.");
+        object pattern;
+        if(e.TryGetCurrentPattern(ValuePattern.Pattern,out pattern) && ((ValuePattern)pattern).Current.IsReadOnly)
+            throw new Exception("Field is read-only.");
+        return e;
+    }
+    async Task TypeLiteral(IntPtr h,string text,int run,bool search){
+        if(String.IsNullOrWhiteSpace(text)||text.Any(Char.IsControl))throw new Exception("Use one line of plain text.");
+        Guard(h);
+        var field=await Task.Run(()=>Editor(h));
+        if(search){
+            if(!SearchField(field))throw new Exception("Search field changed. Nothing typed.");
+            object value;
+            if(field.TryGetCurrentPattern(ValuePattern.Pattern,out value) && !String.IsNullOrEmpty(((ValuePattern)value).Current.Value))
+                throw new Exception("Clear Telegram search first.");
+        }
+        XY pos;GetCursorPos(out pos);
+        for(int i=0;i<text.Length;i++){
+            if(!await Task.Run(()=>Automation.Compare(field,Editor(h))))
+                throw new Exception("Typing stopped · field changed");
+            CheckRun(run);Guard(h);Unmoved(pos);
+            var down=new Packet{type=1};down.data.key.scan=text[i];down.data.key.flags=4;
+            var up=down;up.data.key.flags=6;
+            SendPair(down,up);
+            await Task.Delay(22);
+        }
+    }
+    static bool SearchField(AutomationElement e){
+        return e.Current.ControlType==ControlType.Edit && !e.Current.IsPassword &&
+            Regex.IsMatch(e.Current.Name??"",@"\b(search|find)\b",RegexOptions.IgnoreCase);
+    }
+    static XY Center(AutomationElement e){
+        var r=e.Current.BoundingRectangle;
+        if(r.IsEmpty||r.Width<2||r.Height<2||e.Current.IsOffscreen)throw new Exception("Control is off screen.");
+        return new XY{x=(int)(r.X+r.Width/2),y=(int)(r.Y+r.Height/2)};
+    }
+    static XY Locate(IntPtr h,string label,bool search,bool telegram){
+        var root=AutomationElement.FromHandle(h);
+        if(telegram){
+            if(AppName(h)!="brave")throw new Exception("Waiting for Brave");
+            var doc=root.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document));
+            object url;
+            if(doc==null || !doc.TryGetCurrentPattern(ValuePattern.Pattern,out url) ||
+                !Regex.IsMatch(((ValuePattern)url).Current.Value??"",@"^https://web\.telegram\.org/",RegexOptions.IgnoreCase))
+                throw new Exception("Waiting for Telegram Web in Brave");
+            root=doc;
+        }
+        System.Windows.Automation.Condition filter=search?new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Edit):
+            new PropertyCondition(AutomationElement.NameProperty,label,PropertyConditionFlags.IgnoreCase);
+        var all=root.FindAll(TreeScope.Descendants,filter);
+        var points=all.Cast<AutomationElement>().Where(e=>!e.Current.IsOffscreen && e.Current.IsEnabled &&
+            !e.Current.BoundingRectangle.IsEmpty && (!search || SearchField(e)) &&
+            (!telegram || search || e.Current.ControlType!=ControlType.Edit)).Select(Center).Distinct().Take(2).ToList();
+        if(points.Count!=1)throw new Exception(points.Count==0?"No visible match. Check sign-in or try /do.":"Multiple matches. Choose one manually.");
+        return points[0];
+    }
+    static string TelegramRequest(string text){
+        var m=Regex.Match(text,@"^(?:please )?(?:open|launch|start|go to) (?:the )?telegram(?: web)?(?: (?:on|in|using) brave)?(?:\s*(?:and |then |, )?(?:open|find|search for|go to) (?:the )?(?:group |chat )?(.+?))?(?: (?:in|on|using) brave)?[.!]?$",RegexOptions.IgnoreCase);
+        if(!m.Success)m=Regex.Match(text,@"^open (?:the )?(?:group |chat )?(.+?) (?:on|in) telegram(?: web)?(?: (?:in|on|using) brave)?[.!]?$",RegexOptions.IgnoreCase);
+        if(!m.Success)m=Regex.Match(text,@"^/telegram(?: (.+))?$",RegexOptions.IgnoreCase);
+        return m.Success?m.Groups[1].Value.Trim().Trim('"'):null;
+    }
+    static string Brave(){
+        foreach(var folder in new[]{Environment.SpecialFolder.ProgramFiles,Environment.SpecialFolder.LocalApplicationData,Environment.SpecialFolder.ProgramFilesX86}){
+            string file=System.IO.Path.Combine(Environment.GetFolderPath(folder),@"BraveSoftware\Brave-Browser\Application\brave.exe");
+            if(System.IO.File.Exists(file))return file;
+        }
+        throw new Exception("Brave installation not found.");
+    }
+    async Task<XY> WaitForControl(IntPtr h,string label,bool search,int run){
+        for(int i=0;;i++){
+            CheckRun(run); Guard(h);
+            try{return await Task.Run(()=>Locate(h,label,search,true));}
+            catch(Exception){if(i>=14)throw;}
+            await Task.Delay(380);
+        }
+    }
+    async Task<string> Telegram(string name,int run){
+        Process.Start(new ProcessStartInfo(Brave(),"https://web.telegram.org/k/"){UseShellExecute=false});
+        if(name.Length==0)return "Requested Telegram Web in Brave";
+        await Task.Delay(650);
+        CheckRun(run);
+        IntPtr h=GetForegroundWindow();
+        for(int i=0;i<28 && AppName(h)!="brave";i++){
+            await Task.Delay(250);CheckRun(run);h=GetForegroundWindow();
+        }
+        CheckRun(run);
+        if(AppName(h)!="brave")throw new Exception("Bring Brave to the front and retry.");
+        Show("Finding Telegram search…");
+        var p=await WaitForControl(h,"",true,run);
+        CheckRun(run);
+        await Glide(h,p,true,run,this);
+        await Task.Delay(250);
+        CheckRun(run);
+        await TypeLiteral(h,name,run,true);
+        await Task.Delay(1000);
+        CheckRun(run);
+        Show("Checking matching chats…");
+        p=await WaitForControl(h,name,false,run);
+        CheckRun(run);
+        await Glide(h,p,true,run,this);
+        return "Selected "+name;
+    }
+    IntPtr previous;
+    bool controlling;
+    TaskCompletionSource<bool> approval;
+    void StopControl(){
+        if(approval!=null)approval.TrySetCanceled();
+        Btn("Confirm").Content="Open";
+        approval=null;
+        if(controlling)UnregisterHotKey(handle,2);
+        controlling=false;
+    }
+    static bool IsDesktop(string text){
+        return TelegramRequest(text)!=null || Regex.IsMatch(text,@"^(?:/do |(?:click|type|move to|move mouse to|move cursor to) .+|open brave$)",RegexOptions.IgnoreCase);
+    }
+    async Task Desktop(string text,int run){
+        if(!RegisterHotKey(handle,2,0x4000,27))throw new Exception("Can't reserve Esc. Close conflicting shortcuts.");
+        controlling=true;
+        Show("Controlling · Esc stops");
+        string result;
+        try{
+            var tg=TelegramRequest(text);
+            if(tg!=null)result=await Telegram(tg,run);
+            else if(text.Equals("open brave",StringComparison.OrdinalIgnoreCase)){
+                Process.Start(Brave());result="Started Brave";
+            }else{
+                var h=previous;
+                if(h==IntPtr.Zero || !IsWindowVisible(h) || IsIconic(h) || GetWindowTextLength(h)==0)
+                    throw new Exception("Focus an app, then press Ctrl + Alt + G.");
+                if(h==IntPtr.Zero || h==handle || !SetForegroundWindow(h))throw new Exception("Focus the target app, then summon Guide.");
+                await Task.Delay(300); CheckRun(run);Guard(h);
+                if(text.StartsWith("/do ",StringComparison.OrdinalIgnoreCase))result=await Plan(h,text.Substring(4),run);
+                else if(text.StartsWith("type ",StringComparison.OrdinalIgnoreCase)){
+                    await TypeLiteral(h,text.Substring(5),run,false);
+                    result="Typed in "+AppName(h);
+                }else{
+                    var label=Regex.Replace(text,@"^(?:click|move(?: mouse| cursor)? to)\s+","",RegexOptions.IgnoreCase).Trim('"');
+                    var match=Regex.Match(label,@"^(\d+)[, ]+(\d+)$");
+                    XY p;
+                    if(match.Success){
+                        p=new XY{x=int.Parse(match.Groups[1].Value),y=int.Parse(match.Groups[2].Value)};
+                        if(p.x>=GetSystemMetrics(0)||p.y>=GetSystemMetrics(1))throw new Exception("Outside primary screen.");
+                    }else p=await Task.Run(()=>Locate(h,label,false,false));
+                    CheckRun(run);
+                    bool click=text.StartsWith("click ",StringComparison.OrdinalIgnoreCase);
+                    await Glide(h,p,click,run,this);
+                    result=click?"Clicked "+label:"Moved pointer";
+                }
+            }
+        }finally{if(generation==run)StopControl();}
+        CheckRun(run);active=false;idle.Start();Show(result);
+    }
+
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowTextLength(IntPtr h);
+
+    async Task<string> Plan(IntPtr h,string goal,int run){
+        if(worker==null)worker=new Qwen();
+        string history="";
+        for(int i=0;i<6;i++){
+            CheckRun(run);Guard(h);
+            Show("Looking at "+AppName(h)+" · Esc stops");
+            window.Opacity=0;
+            string frame;
+            try{
+                await Task.Delay(140);
+                CheckRun(run);Guard(h);
+                frame=Capture();
+            }finally{window.Opacity=1;}
+            var step=await worker.Ask("Goal: "+goal+"\nPrevious steps: "+history,frame,true);
+            CheckRun(run);Guard(h);
+            var click=Regex.Match(step,@"^CLICK (\d{1,4})[ ,]+(\d{1,4})$");
+            bool type=step.StartsWith("TYPE ",StringComparison.Ordinal);
+            if(!click.Success && !type)return step.Length==0?"No action found.":step;
+            XY point=new XY();
+            if(click.Success){
+                int x=int.Parse(click.Groups[1].Value), y=int.Parse(click.Groups[2].Value);
+                if(x>1000||y>1000)throw new Exception("Invalid target.");
+                point.x=(int)Math.Round(x*(GetSystemMetrics(0)-1)/1000.0);
+                point.y=(int)Math.Round(y*(GetSystemMetrics(1)-1)/1000.0);
+                await Glide(h,point,false,run,this);
+            }
+            approval=new TaskCompletionSource<bool>();
+            var wait=approval.Task;
+            Show(type?"Type in "+AppName(h)+"?\n"+step.Substring(5):"Click at "+point.x+", "+point.y+" in "+AppName(h)+"?");
+            Btn("Confirm").Content=type?"Type":"Click";
+            Btn("Confirm").Visibility=Visibility.Visible;
+            if(await Task.WhenAny(wait,Task.Delay(45000))!=wait)throw new Exception("Step timed out.");
+            await wait;
+            CheckRun(run);
+            approval=null;
+            Btn("Confirm").Visibility=Visibility.Collapsed;
+            Btn("Confirm").Content="Open";
+            if(!SetForegroundWindow(h))throw new Exception("Target lost focus.");
+            await Task.Delay(250); CheckRun(run);Guard(h);
+            if(type)await TypeLiteral(h,step.Substring(5),run,false);
+            else await Glide(h,point,true,run,this);
+            history+=step+"\n";
+            await Task.Delay(650);
+        }
+        return "Stopped after six steps. Check the result.";
+    }
+}

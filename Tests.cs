@@ -35,6 +35,10 @@ partial class Guide {
         Check(Direct("Open Calculator")=="calculator" && Direct("start VS Code")=="vscode","Launch map");
         Check(Direct("Open Calculator & dir")==null && Target("OPEN notepad extra")==null,"Reject unexpected arguments");
         Check(File.Exists(AppPath("calculator")),"Windows Calculator");
+        Check(TelegramRequest("Open Telegram in Brave")=="","Telegram launch");
+        Check(TelegramRequest("Open Telegram in Brave and open group Study Team")=="Study Team","Telegram group");
+        Check(TelegramRequest("Open Study Team in Telegram")=="Study Team","Chat shortcut");
+        Check(TelegramRequest("Explain Telegram")==null,"Question");
         Show("Thinking…");
         Snapshot("task");
         Dismiss();
@@ -47,6 +51,9 @@ partial class Guide {
             if(Target(result)!="calculator")throw new Exception("Unexpected action "+result);
             var answer=await q.Ask("What text do you see? Read it exactly.",Convert.ToBase64String(File.ReadAllBytes("idle.png")));
             File.AppendAllText("probe.log",Environment.NewLine+answer);
+            var action=await q.Ask("Goal: Click the arrow button on the right.",Convert.ToBase64String(File.ReadAllBytes("idle.png")),true);
+            File.AppendAllText("probe.log",Environment.NewLine+action);
+            if(!System.Text.RegularExpressions.Regex.IsMatch(action,@"^CLICK [0-9]+[ ,]+[0-9]+$"))throw new Exception("Planner format: "+action);
             if(!answer.ToLowerInvariant().Contains("control computer"))throw new Exception("Image test returned "+answer);
         }
     }

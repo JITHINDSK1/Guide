@@ -20,6 +20,8 @@ partial class Guide {
     void Reset(){
         idle.Stop();
         generation++;
+        StopControl();
+        Btn("Confirm").Content="Open";
         active=false;pending=null;
         if(worker!=null)worker.Dispose();
         worker=null;
@@ -53,7 +55,7 @@ partial class Guide {
         };
         Btn("Send").Click+=delegate{Submit(false);};
         Btn("StopTask").Click+=delegate{Dismiss();};
-        Btn("Confirm").Click+=delegate{if(pending!=null)Launch(pending);};
+        Btn("Confirm").Click+=delegate{if(approval!=null)approval.TrySetResult(true);else if(pending!=null)Launch(pending);};
         window.PreviewKeyDown+=(s,e)=>{
             if(e.Key==Key.Escape){
                 e.Handled=true;
@@ -135,6 +137,7 @@ partial class Guide {
         active=true;
         idle.Stop();
         try{
+            if(!screen && !warm && IsDesktop(text)){await Desktop(text,current);return;}
             string image=null;
             if(screen){
                 window.Opacity=0;

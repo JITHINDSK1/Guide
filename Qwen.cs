@@ -19,7 +19,7 @@ sealed class Qwen : IDisposable {
         if(line==null)throw new Exception("Qwen exited. "+lastError);
         return json.Deserialize<Dictionary<string,object>>(line);
     }
-    public async Task<string> Ask(string text,string screen){
+    public async Task<string> Ask(string text,string screen,bool plan=false){
         if(!Loaded){
             var root=Environment.GetEnvironmentVariable("GUIDE_COMFY")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"Comfy-Desktop\ComfyUI-Installs\ComfyUI\ComfyUI");
             var python=Path.Combine(root,@".venv\Scripts\python.exe");
@@ -36,7 +36,7 @@ sealed class Qwen : IDisposable {
             if(!(await Read()).ContainsKey("ready"))throw new Exception("Unexpected ComfyUI startup response.");
             Loaded=true;
         }
-        await writer.WriteLineAsync(json.Serialize(new {text=text,screen=screen}));
+        await writer.WriteLineAsync(json.Serialize(new {text=text,screen=screen,plan=plan}));
         var response=await Read();
         return ((string)response["answer"]).Trim();
     }

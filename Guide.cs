@@ -21,6 +21,7 @@ partial class Guide {
     [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hwnd,int id);
     IntPtr handle;
     void Summon() {
+        if(GetForegroundWindow()!=handle)previous=GetForegroundWindow();
         window.WindowState=WindowState.Normal;
         window.Activate();
         input.Focus();
@@ -37,6 +38,9 @@ partial class Guide {
             var source=(HwndSource)PresentationSource.FromVisual(window);
             handle=source.Handle;
             source.AddHook(delegate(IntPtr h,int msg,IntPtr w,IntPtr l,ref bool handled){
+                if(msg==6 && (w.ToInt32() & 65535)!=0 && l!=IntPtr.Zero && l!=handle && !controlling)
+                    previous=l;
+                if(msg==0x312 && w.ToInt32()==2 && controlling){Reset();Show("Stopped");handled=true;}
                 if(msg==0x312 && w.ToInt32()==1){Summon(); handled=true;}
                 return IntPtr.Zero;
             });
@@ -85,6 +89,11 @@ partial class Guide {
     [STAThread] static void Main(string[] args){
         var app=new Application();
         var guide=new Guide();
+        if(Array.IndexOf(args,"--input-test")>=0){
+            app.ShutdownMode=ShutdownMode.OnExplicitShutdown;
+            app.Startup+=async delegate{await guide.InputTest();app.Shutdown(Environment.ExitCode);};
+            app.Run();return;
+        }
         if(Array.IndexOf(args,"--test")>=0){
             try {
                 guide.Test();
