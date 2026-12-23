@@ -7,6 +7,26 @@ using System.Threading.Tasks;
 using System.IO;
 
 partial class Guide {
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
+    static async Task Glide(IntPtr h,XY to,bool click,int run,Guide owner){
+        Guard(h);
+        XY from;GetCursorPos(out from);
+        XY last=from;
+        for(int i=1;i<=22;i++){
+            await Task.Delay(12);
+            owner.CheckRun(run); Guard(h); Unmoved(last);
+            double t=i/22.0; t=t*t*(3-2*t);
+            last=new XY{x=from.x+(int)Math.Round((to.x-from.x)*t),y=from.y+(int)Math.Round((to.y-from.y)*t)};
+            if(!SetCursorPos(last.x,last.y))throw new Exception("Cannot move the pointer.");
+        }
+        if(!click)return;
+        await Task.Delay(70);
+        owner.CheckRun(run); Guard(h); Unmoved(to);
+        if(GetAncestor(WindowFromPoint(to),2)!=h)throw new Exception("Target covered. Move Guide or the covering window.");
+        var down=new Packet();down.data.mouse.flags=2;
+        var up=down;up.data.mouse.flags=4;
+        SendPair(down,up);
+    }
     // Explicit integration test. Only target a window created by this process.
     async Task InputTest(){
         var box=new TextBox{Height=45,Margin=new Thickness(25),FontSize=18};

@@ -22,7 +22,7 @@ partial class Guide {
     [StructLayout(LayoutKind.Sequential)] struct Packet {public uint type; public Payload data;}
     [DllImport("user32.dll")] static extern uint SendInput(uint count,Packet[] items,int size);
     [DllImport("user32.dll")] static extern bool GetCursorPos(out XY pos);
-    [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
+
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(XY point);
@@ -46,25 +46,6 @@ partial class Guide {
         XY p; GetCursorPos(out p);
         if(Math.Abs(p.x-expected.x)>3 || Math.Abs(p.y-expected.y)>3)
             throw new OperationCanceledException("Stopped · mouse takeover");
-    }
-    static async Task Glide(IntPtr h,XY to,bool click,int run,Guide owner){
-        Guard(h);
-        XY from;GetCursorPos(out from);
-        XY last=from;
-        for(int i=1;i<=22;i++){
-            await Task.Delay(12);
-            owner.CheckRun(run); Guard(h); Unmoved(last);
-            double t=i/22.0; t=t*t*(3-2*t);
-            last=new XY{x=from.x+(int)Math.Round((to.x-from.x)*t),y=from.y+(int)Math.Round((to.y-from.y)*t)};
-            if(!SetCursorPos(last.x,last.y))throw new Exception("Cannot move the pointer.");
-        }
-        if(!click)return;
-        await Task.Delay(70);
-        owner.CheckRun(run); Guard(h); Unmoved(to);
-        if(GetAncestor(WindowFromPoint(to),2)!=h)throw new Exception("Target covered. Move Guide or the covering window.");
-        var down=new Packet();down.data.mouse.flags=2;
-        var up=down;up.data.mouse.flags=4;
-        SendPair(down,up);
     }
     void CheckRun(int run){
         if(run!=generation)throw new OperationCanceledException();
@@ -165,7 +146,9 @@ partial class Guide {
         Show("Finding Telegram search…");
         var p=await WaitForControl(h,"",true,run);
         CheckRun(run);
-        await Glide(h,p,true,run,this);
+        await PointTo(p,"Telegram search",run);
+        if(!await ActivateAt(h,p,run,true))await ManualPoint(h,p,"Click Search, then choose Next.",run);
+        HidePointer();
         await Task.Delay(250);
         CheckRun(run);
         await TypeLiteral(h,name,run,true);
@@ -174,13 +157,15 @@ partial class Guide {
         Show("Checking matching chats…");
         p=await WaitForControl(h,name,false,run);
         CheckRun(run);
-        await Glide(h,p,true,run,this);
+        await PointTo(p,"Open "+name,run);
+        if(!await ActivateAt(h,p,run))await ManualPoint(h,p,"Open this chat, then choose Next.",run);
         return "Selected "+name;
     }
     IntPtr previous;
     bool controlling;
     TaskCompletionSource<bool> approval;
     void StopControl(){
+        HidePointer();
         if(approval!=null)approval.TrySetCanceled();
         Btn("Confirm").Content="Open";
         approval=null;
@@ -188,7 +173,7 @@ partial class Guide {
         controlling=false;
     }
     static bool IsDesktop(string text){
-        return TelegramRequest(text)!=null || Regex.IsMatch(text,@"^(?:/do |(?:click|type|move to|move mouse to|move cursor to) .+|open brave$)",RegexOptions.IgnoreCase);
+        return TelegramRequest(text)!=null || Regex.IsMatch(text,@"^(?:/do |/guide |show me how to |point to |(?:click|type|move to|move mouse to|move cursor to) .+|open brave$)",RegexOptions.IgnoreCase);
     }
     async Task Desktop(string text,int run){
         if(!RegisterHotKey(handle,2,0x4000,27))throw new Exception("Can't reserve Esc. Close conflicting shortcuts.");
@@ -207,11 +192,13 @@ partial class Guide {
                 if(h==IntPtr.Zero || h==handle || !SetForegroundWindow(h))throw new Exception("Focus the target app, then summon Guide.");
                 await Task.Delay(300); CheckRun(run);Guard(h);
                 if(text.StartsWith("/do ",StringComparison.OrdinalIgnoreCase))result=await Plan(h,text.Substring(4),run);
+                else if(text.StartsWith("/guide ",StringComparison.OrdinalIgnoreCase) || text.StartsWith("show me how to ",StringComparison.OrdinalIgnoreCase))
+                    result=await Plan(h,Regex.Replace(text,@"^(?:/guide |show me how to )","",RegexOptions.IgnoreCase),run,true);
                 else if(text.StartsWith("type ",StringComparison.OrdinalIgnoreCase)){
                     await TypeLiteral(h,text.Substring(5),run,false);
                     result="Typed in "+AppName(h);
                 }else{
-                    var label=Regex.Replace(text,@"^(?:click|move(?: mouse| cursor)? to)\s+","",RegexOptions.IgnoreCase).Trim('"');
+                    var label=Regex.Replace(text,@"^(?:click|point to|move(?: mouse| cursor)? to)\s+","",RegexOptions.IgnoreCase).Trim('"');
                     var match=Regex.Match(label,@"^(\d+)[, ]+(\d+)$");
                     XY p;
                     if(match.Success){
@@ -220,8 +207,15 @@ partial class Guide {
                     }else p=await Task.Run(()=>Locate(h,label,false,false));
                     CheckRun(run);
                     bool click=text.StartsWith("click ",StringComparison.OrdinalIgnoreCase);
-                    await Glide(h,p,click,run,this);
-                    result=click?"Clicked "+label:"Moved pointer";
+                    if(!click){
+                        await PointTo(p,"Here · "+label,run);
+                        await WaitForUser("Guide pointer · Esc hides","Done",run);
+                        result="Pointer hidden";
+                    }else{
+                        await PointTo(p,"Selecting "+label,run);
+                        if(await ActivateAt(h,p,run))result="Selected "+label;
+                        else{await ManualPoint(h,p,"Click here, then choose Next.",run);result="Step finished";}
+                    }
                 }
             }
         }finally{if(generation==run)StopControl();}
@@ -232,7 +226,7 @@ partial class Guide {
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowTextLength(IntPtr h);
 
-    async Task<string> Plan(IntPtr h,string goal,int run){
+    async Task<string> Plan(IntPtr h,string goal,int run,bool teach=false){
         if(worker==null)worker=new Qwen();
         string history="";
         for(int i=0;i<6;i++){
@@ -245,9 +239,9 @@ partial class Guide {
                 CheckRun(run);Guard(h);
                 frame=Capture();
             }finally{window.Opacity=1;}
-            var step=await worker.Ask("Goal: "+goal+"\nPrevious steps: "+history,frame,true);
+            var step=await worker.Ask("Goal: "+goal+"\nPrevious steps: "+history,frame,true,teach);
             CheckRun(run);Guard(h);
-            var click=Regex.Match(step,@"^CLICK (\d{1,4})[ ,]+(\d{1,4})$");
+            var click=Regex.Match(step,@"^CLICK (\d{1,4})[ ,]+(\d{1,4})(?:\s+(.+))?$");
             bool type=step.StartsWith("TYPE ",StringComparison.Ordinal);
             if(!click.Success && !type)return step.Length==0?"No action found.":step;
             XY point=new XY();
@@ -256,23 +250,26 @@ partial class Guide {
                 if(x>1000||y>1000)throw new Exception("Invalid target.");
                 point.x=(int)Math.Round(x*(GetSystemMetrics(0)-1)/1000.0);
                 point.y=(int)Math.Round(y*(GetSystemMetrics(1)-1)/1000.0);
-                await Glide(h,point,false,run,this);
             }
-            approval=new TaskCompletionSource<bool>();
-            var wait=approval.Task;
-            Show(type?"Type in "+AppName(h)+"?\n"+step.Substring(5):"Click at "+point.x+", "+point.y+" in "+AppName(h)+"?");
-            Btn("Confirm").Content=type?"Type":"Click";
-            Btn("Confirm").Visibility=Visibility.Visible;
-            if(await Task.WhenAny(wait,Task.Delay(45000))!=wait)throw new Exception("Step timed out.");
-            await wait;
-            CheckRun(run);
-            approval=null;
-            Btn("Confirm").Visibility=Visibility.Collapsed;
-            Btn("Confirm").Content="Open";
-            if(!SetForegroundWindow(h))throw new Exception("Target lost focus.");
-            await Task.Delay(250); CheckRun(run);Guard(h);
-            if(type)await TypeLiteral(h,step.Substring(5),run,false);
-            else await Glide(h,point,true,run,this);
+            if(teach){
+                if(type){
+                    string instruction="Type: "+step.Substring(5);
+                    await WaitForUser(instruction,"Next",run);
+                    if(!SetForegroundWindow(h))throw new Exception("Target lost focus.");
+                }else{
+                    string tip=click.Groups[3].Value.Trim();
+                    await ManualPoint(h,point,tip.Length>0?tip:"Click here, then choose Next.",run);
+                }
+            }else{
+                if(!type)await PointTo(point,"Suggested click · review in Guide",run);
+                await WaitForUser(type?"Type in "+AppName(h)+"?\n"+step.Substring(5):"Select marked control in "+AppName(h)+"?",type?"Type":"Click",run);
+                if(!SetForegroundWindow(h))throw new Exception("Target lost focus.");
+                await Task.Delay(250);CheckRun(run);Guard(h);
+                if(type)await TypeLiteral(h,step.Substring(5),run,false);
+                else if(!await ActivateAt(h,point,run))
+                    await ManualPoint(h,point,"Click here, then choose Next.",run);
+                HidePointer();
+            }
             history+=step+"\n";
             await Task.Delay(650);
         }

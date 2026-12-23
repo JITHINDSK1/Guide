@@ -27,6 +27,7 @@ partial class Guide {
         worker=null;
     }
     void Dismiss(){
+        HidePointer();
         if(active)Reset();
         pending=null;
         Get<DockPanel>("TaskPanel").Visibility=Visibility.Collapsed;
@@ -64,7 +65,7 @@ partial class Guide {
                 else window.WindowState=WindowState.Minimized;
             } else if(e.Key==Key.Enter && input.IsKeyboardFocusWithin){
                 e.Handled=true;
-                if(!e.IsRepeat)Submit((Keyboard.Modifiers & ModifierKeys.Control)!=0);
+                if(!e.IsRepeat)Submit((Keyboard.Modifiers & ModifierKeys.Control)!=0,false,(Keyboard.Modifiers & (ModifierKeys.Control|ModifierKeys.Shift))==(ModifierKeys.Control|ModifierKeys.Shift));
             }
         };
     }
@@ -105,10 +106,19 @@ partial class Guide {
         }catch(Exception ex){Show("Can't open "+id+". "+ex.Message);}
     }
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
-    static string Capture(){
+    static string Capture(XY? mark=null){
         using(var image=new Bitmap(GetSystemMetrics(0),GetSystemMetrics(1))){
             using(var graphics=Graphics.FromImage(image)){
                 graphics.CopyFromScreen(0,0,0,0,image.Size);
+                if(mark.HasValue){
+                    var p=mark.Value;
+                    graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    using(var border=new Pen(Color.Black,8))
+                    using(var ring=new Pen(Color.Magenta,5)){
+                        graphics.DrawEllipse(border,p.x-28,p.y-28,56,56);
+                        graphics.DrawEllipse(ring,p.x-28,p.y-28,56,56);
+                    }
+                }
             }
             using(var bytes=new MemoryStream()){
                 image.Save(bytes,ImageFormat.Jpeg);
@@ -121,13 +131,22 @@ partial class Guide {
         if(worker!=null && worker.Loaded){Show("Qwen ready");return;}
         Submit(false,true);
     }
-    async void Submit(bool screen,bool warm=false){
+    async void Submit(bool screen,bool warm=false,bool point=false){
         string text=warm?"Reply with just OK.":input.Text.Trim();
+        XY spot=new XY();
+        if(point){
+            GetCursorPos(out spot);
+            if(spot.x<0 || spot.y<0 || spot.x>=GetSystemMetrics(0) || spot.y>=GetSystemMetrics(1)){
+                Show("Point on the primary screen.");return;
+            }
+            text="Focus on the center of the magenta ring. "+(text.Length==0?"What is this control for?":text);
+        }
         if(text.Length==0){
             if(!active)Get<StackPanel>("Samples").Visibility=Visibility.Visible;
             return;
         }
         if(active)Reset();
+        HidePointer();
         pending=null;
         if(!warm)input.Clear();
         input.Focus();
@@ -144,13 +163,21 @@ partial class Guide {
                 try{
                     await Task.Delay(120);
                     if(current!=generation)return;
-                    image=Capture();
+                    image=Capture(point?(XY?)spot:null);
                 }finally{window.Opacity=1;}
             }
             if(worker==null)worker=new Qwen();
             Show(worker.Loaded?(screen?"Reading screen…":"Thinking…"):"Loading Qwen 3.5 · 9B…");
             var answer=await worker.Ask(text,image);
             if(current!=generation)return;
+            if(point && answer.Length>0){
+                await PointTo(spot,answer.Length>115?answer.Substring(0,112)+"…":answer,current);
+                if(current!=generation)return;
+                int ticket=narration;
+                var hide=new DispatcherTimer{Interval=TimeSpan.FromSeconds(12)};
+                hide.Tick+=delegate{hide.Stop();if(ticket==narration)HidePointer();};
+                hide.Start();
+            }
             active=false;
             idle.Start();
             if(warm){Show("Qwen ready");return;}

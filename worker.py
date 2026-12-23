@@ -44,12 +44,13 @@ DONE brief result (only when visually confirmed)
 STOP reason (unclear, sensitive or unsupported)
 Do not repeat an action that failed."""
 @torch.inference_mode()
-def infer(prompt, picture=None, plan=False):
+def infer(prompt, picture=None, plan=False, teach=False):
     image = None
     if picture is not None:
         picture.thumbnail((1280, 800))
         image = torch.from_numpy(np.array(picture.convert("RGB"))).float().unsqueeze(0)/255
-    tokens = clip.tokenize(prompt, image=image, min_length=1, thinking=False, system_prompt=planner if plan else policy)
+    guide = planner.replace("CLICK x y (", "CLICK x y short instruction (") + "\nYou are coaching the user. Include a concise visible instruction after both coordinates, for example CLICK 500 500 Select the blue Search button. Give only one step."
+    tokens = clip.tokenize(prompt, image=image, min_length=1, thinking=False, system_prompt=guide if teach else planner if plan else policy)
     ids = clip.generate(tokens, do_sample=False, max_length=96, mtp=False)
     return clip.decode(ids).split("</think>")[-1].strip()
 
@@ -63,6 +64,6 @@ if __name__ == "__main__":
         if item.get("screen"):
             import io, base64
             picture = Image.open(io.BytesIO(base64.b64decode(item.pop("screen"))))
-        answer = infer(item["text"], picture, item.get("plan",False))
+        answer = infer(item["text"], picture, item.get("plan",False), item.get("teach", False))
         del picture
         print(json.dumps({"answer":answer,"seconds":round(time.monotonic()-start,2)}), file=output, flush=True)

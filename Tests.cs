@@ -39,6 +39,7 @@ partial class Guide {
         Check(TelegramRequest("Open Telegram in Brave and open group Study Team")=="Study Team","Telegram group");
         Check(TelegramRequest("Open Study Team in Telegram")=="Study Team","Chat shortcut");
         Check(TelegramRequest("Explain Telegram")==null,"Question");
+        Check(IsDesktop("/guide Find Search") && IsDesktop("Show me how to save") && IsDesktop("Point to Search"),"Coaching routes");
         Show("Thinking…");
         Snapshot("task");
         Dismiss();
@@ -54,6 +55,9 @@ partial class Guide {
             var action=await q.Ask("Goal: Click the arrow button on the right.",Convert.ToBase64String(File.ReadAllBytes("idle.png")),true);
             File.AppendAllText("probe.log",Environment.NewLine+action);
             if(!System.Text.RegularExpressions.Regex.IsMatch(action,@"^CLICK [0-9]+[ ,]+[0-9]+$"))throw new Exception("Planner format: "+action);
+            var help=await q.Ask("Goal: Show me how to submit this command",Convert.ToBase64String(File.ReadAllBytes("idle.png")),true,true);
+            File.AppendAllText("probe.log",Environment.NewLine+help);
+            if(!System.Text.RegularExpressions.Regex.IsMatch(help,@"^CLICK [0-9]+[ ,]+[0-9]+ .+"))throw new Exception("Coaching format: "+help);
             if(!answer.ToLowerInvariant().Contains("control computer"))throw new Exception("Image test returned "+answer);
         }
     }

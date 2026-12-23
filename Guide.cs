@@ -89,6 +89,11 @@ partial class Guide {
     [STAThread] static void Main(string[] args){
         var app=new Application();
         var guide=new Guide();
+        if(Array.IndexOf(args,"--overlay-test")>=0){
+            app.ShutdownMode=ShutdownMode.OnExplicitShutdown;
+            app.Startup+=async delegate{await guide.OverlayTest();app.Shutdown(Environment.ExitCode);};
+            app.Run();return;
+        }
         if(Array.IndexOf(args,"--input-test")>=0){
             app.ShutdownMode=ShutdownMode.OnExplicitShutdown;
             app.Startup+=async delegate{await guide.InputTest();app.Shutdown(Environment.ExitCode);};

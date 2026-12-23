@@ -4,20 +4,23 @@ A floating Windows command bar for local Qwen 3.5 9B. It uses Comfy Desktop’s 
 
 ![Guide](idle.png)
 
-## Desktop input
+## Point and learn
 
-Focus the target app on the primary monitor. Press **Ctrl + Alt + G**, type a command and press **Enter**. During a desktop task press **Esc** to stop. Moving the mouse during a glide or typing also interrupts it. Guide uses the real pointer and keyboard. Changes already made stay in the target app.
+Guide draws a click-through blue cursor with a pulsing ring and typed instructions. Your pointer stays free. The overlay does not accept clicks or keyboard focus.
 
-| Example | Behavior |
-| --- | --- |
-| `Open Telegram in Brave` | Opens Telegram Web in the installed Brave browser. |
-| `/telegram Study Team` | Opens Telegram Web and tries to click Search, type the name, and click a unique exact visible result. Sign in yourself first. Depends on the browser exposing the page URL and controls to Windows accessibility. No message is sent. |
-| `Move to 640, 450` | Glides to primary-screen pixel coordinates. |
-| `Click Search` | Clicks one exact accessible control name in the previous window. Coordinates also work. |
-| `Type Hello there` | Types a literal single line into the previously focused editable field without pressing Enter. |
-| `/do Find and click the search icon` | Uses Qwen to inspect a primary-screen snapshot and propose a click or text. Review each step before pressing Click or Type. Up to six steps within the same window. |
+1. Focus the app on your primary display, then summon Guide with **Ctrl + Alt + G**.
+2. Try **Show me how to find the search button** or **/guide Find Search**. Qwen gets a local screenshot for each step. In coaching mode Guide waits for you to act. Click the indicated control yourself, then choose **Next**. Press **Esc** to stop. Check each suggestion before following it.
+3. To ask about a specific spot, type a question, hover your mouse over the target without clicking and press **Ctrl + Shift + Enter**. A blank question asks what the control does. Only the screenshot sent locally to Qwen gets a magenta ring. A short answer appears at that spot for 12 seconds. The full answer stays in Guide.
+4. **Point to Search** locates an exact visible accessible name. **Point to 640, 450** marks a primary-screen pixel position without a model call.
 
-Direct input commands act immediately. For /do, the pointer previews each proposed click. Verify the target before approving, especially on changing pages. Model predictions can be inaccurate. Stop if the target is wrong. Do not use sensitive information. Some apps hide controls or prevent input. If a task stops, refocus the target app and summon Guide again.
+## Desktop actions
+
+**/do Find the search button** previews each step and asks before acting. Guide uses Windows accessibility to invoke buttons, select items or focus editable controls. For unsupported controls it can ask you to click. Qwen may misidentify controls. Both modes work in one target window for up to six steps. This is not background multitasking. Changing focus can stop the task. Typing still uses the focused Windows field.
+
+- **Click Search** immediately tries the exact named control. **Move to 640, 450** moves Guide’s visual pointer.
+- **Type Hello there** types a single line in the previously focused field without pressing Enter.
+- **Open Telegram in Brave** opens Telegram Web. **/telegram Study Team** tries to select a unique chat via accessible controls. Sign in yourself first. It cannot verify an inaccessible page or ambiguous results.
+
 
 ## Other controls
 
@@ -38,4 +41,4 @@ Set those environment variables to absolute paths for other locations. Restart G
 
 ## Tests
 
-Run Guide.exe --test to render the previews and check the layout and launch mapping. Add --probe to run two real local model requests on a sample instruction and the rendered UI. The probe also requests a click prediction on the preview. It never clicks. The separate --input-test opens a temporary window, moves the real cursor, clicks and types sample text. Leave the mouse and keyboard idle during this test. See input-test.log. Check the exit code and probe.log for results. Failures write test.log.
+Run Guide.exe --test to render the previews and check the layout and launch mapping. Add --probe to run two real local model requests on a sample instruction and the rendered UI. The probe also requests a click prediction on the preview. It never clicks. Use --overlay-test to check the click-through pointer and invoke a temporary test button. The separate --input-test opens a temporary window, moves the real cursor, clicks and types sample text. Leave the mouse and keyboard idle during this test. See input-test.log. Check the exit code and probe.log for results. Failures write test.log.

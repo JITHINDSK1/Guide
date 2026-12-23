@@ -34,7 +34,7 @@
       </Path.Style>
      </Path>
     </Border>
-    <Button DockPanel.Dock="Right" Name="Send" ToolTip="Enter to ask · /do for desktop · Ctrl+Enter reads screen" Width="30" AutomationProperties.Name="Submit">
+    <Button DockPanel.Dock="Right" Name="Send" ToolTip="Ctrl+Enter reads screen · Ctrl+Shift+Enter asks at mouse" Width="30" AutomationProperties.Name="Submit">
      <Path Stroke="#E1E2E3" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M1,7 L7,1 L13,7 M7,1 L7,15"/>
     </Button>
     <Grid Margin="0,0,6,0">
@@ -43,7 +43,7 @@
     </Grid>
    </DockPanel>
    <StackPanel Name="Samples" Visibility="Collapsed" Margin="6,0,6,6">
-    <Button Name="One" Content="/do Click the search button"/>
+    <Button Name="One" Content="/guide Find the search button"/>
     <Button Name="Two" Content="Open Telegram in Brave"/>
    </StackPanel>
    <DockPanel Name="TaskPanel" Visibility="Collapsed" Margin="14,0,5,5">
