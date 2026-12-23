@@ -46,7 +46,10 @@ partial class Guide {
             }
         };
         var bar=Get<Border>("Handle");
-        bar.MouseLeftButtonDown+=(s,e)=>{if(!e.Handled)window.DragMove();};
+        Get<Border>("MoveGrip").MouseLeftButtonDown+=(s,e)=>{
+            e.Handled=true;
+            if(e.LeftButton==MouseButtonState.Pressed)window.DragMove();
+        };
         var menu=new ContextMenu();
         var examples=new MenuItem{Header="Try a demo"};
         var hide=new MenuItem{Header="Minimize"};

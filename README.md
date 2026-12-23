@@ -8,7 +8,7 @@ A text-only, always-on-top Windows command bar. This UI prototype simulates a ni
 
 On 64-bit Windows with .NET Framework 4.8, run `build.cmd` and open `Guide.exe`. No additional packages are needed. Close Guide before rebuilding.
 
-- Drag the left rim to move the bar. Use **Ctrl + Alt + G** to restore it when the shortcut is available, or use the taskbar.
+- Hold and drag the small vertical grip on the left to move the bar. Use **Ctrl + Alt + G** to restore it when the shortcut is available, or use the taskbar.
 - Right-click and choose **Try a demo** for samples, or type a request and press **Enter**.
 - Submit another request to redirect the running demo. Use pause to hold it or the square to stop it.
 - With Guide focused, press **Esc** twice within 850 ms to stop. A single Esc when idle minimizes Guide.

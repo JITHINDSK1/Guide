@@ -29,6 +29,8 @@ partial class Guide {
         Snapshot("idle");
         var bar=Get<Border>("Handle");
         Check(Math.Abs(bar.ActualWidth-250)<=1 && Math.Abs(bar.ActualHeight-38)<=1,"Idle pill dimensions "+bar.RenderSize);
+        var grip=Get<Border>("MoveGrip");
+        Check(grip.ActualWidth>=21 && grip.ActualHeight>=37 && grip.IsHitTestVisible,"Drag grip target");
         Submit();
         Check(!active,"Empty request");
         input.Text="Open my latest project in VS Code";

@@ -16,10 +16,24 @@
   </Style>
   <Style TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/></Style>
  </Window.Resources>
- <Border Margin="12" CornerRadius="19" Background="#DA333638" Name="Handle">
+ <Border Margin="12" CornerRadius="19" Background="#80333638" Name="Handle">
   <Border.Effect><DropShadowEffect Opacity=".27" BlurRadius="11" ShadowDepth="3"/></Border.Effect>
   <StackPanel>
-   <DockPanel Height="38" Margin="13,0,5,0">
+   <DockPanel Height="38" Margin="3,0,5,0">
+    <Border Name="MoveGrip" DockPanel.Dock="Left" Width="22" Background="Transparent" Cursor="SizeAll" ToolTip="Drag to move Guide" AutomationProperties.Name="Move Guide">
+     <Border Width="3" Height="14" CornerRadius="1.5" VerticalAlignment="Center" HorizontalAlignment="Center">
+      <Border.Style>
+       <Style TargetType="Border">
+        <Setter Property="Background" Value="#99FFFFFF"/>
+        <Style.Triggers>
+         <DataTrigger Binding="{Binding IsMouseOver, ElementName=MoveGrip}" Value="True">
+          <Setter Property="Background" Value="White"/>
+         </DataTrigger>
+        </Style.Triggers>
+       </Style>
+      </Border.Style>
+     </Border>
+    </Border>
     <Button DockPanel.Dock="Right" Name="Send" ToolTip="Run UI demo (Enter)" Width="30" AutomationProperties.Name="Submit">
      <Path Stroke="#E1E2E3" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M1,7 L7,1 L13,7 M7,1 L7,15"/>
     </Button>
