@@ -9,6 +9,7 @@ using System.Windows.Threading;
 
 partial class Guide {
     readonly DispatcherTimer timer=new DispatcherTimer();
+    readonly DispatcherTimer collapse=new DispatcherTimer{Interval=TimeSpan.FromSeconds(2)};
     int ticks;
     bool active,paused;
     DateTime escape;
@@ -16,11 +17,12 @@ partial class Guide {
     partial void SetupDemo(){
         timer.Interval=TimeSpan.FromMilliseconds(100);
         timer.Tick+=delegate{Advance();};
-        window.Closed+=delegate{timer.Stop();};
+        collapse.Tick+=delegate{collapse.Stop();Get<DockPanel>("TaskPanel").Visibility=Visibility.Collapsed;};
+        window.Closed+=delegate{timer.Stop();collapse.Stop();};
         Btn("Send").Click+=delegate{Submit();};
         Btn("Pause").Click+=delegate{TogglePause();};
         Btn("StopTask").Click+=delegate{
-            if(active) Finish(false); else Get<StackPanel>("TaskPanel").Visibility=Visibility.Collapsed;
+            if(active) Finish(false); else Get<DockPanel>("TaskPanel").Visibility=Visibility.Collapsed;
             input.Focus();
         };
         window.PreviewKeyDown+=(s,e)=>{
@@ -49,11 +51,12 @@ partial class Guide {
         steps=new[]{active?"Changing direction…":"Reading your request…",
             request.Contains("pdf")?"Checking Downloads…":request.Contains("code")?"Looking for recent projects…":"Planning the next step…",
             request.Contains("pdf")?"Sorting PDFs by date…":request.Contains("code")?"Preparing VS Code…":"Previewing the action…"};
+        collapse.Stop();
         active=true; paused=false; ticks=0; escape=DateTime.MinValue;
-        Get<TextBlock>("Command").Text=command;
+        Get<DockPanel>("TaskPanel").ToolTip=command;
         Get<TextBlock>("Hint").Text="Change direction…";
         Get<StackPanel>("Samples").Visibility=Visibility.Collapsed;
-        Get<StackPanel>("TaskPanel").Visibility=Visibility.Visible;
+        Get<DockPanel>("TaskPanel").Visibility=Visibility.Visible;
         Btn("StopTask").Content="\uE71A";
         Btn("StopTask").ToolTip="Stop (Esc twice while focused)";
         Btn("Pause").Visibility=Visibility.Visible;
@@ -82,14 +85,15 @@ partial class Guide {
     }
     void Finish(bool completed){
         timer.Stop();active=paused=false;
-        Get<TextBlock>("Status").Text=completed?"Demo complete · No desktop changes":"Stopped · No desktop changes";
+        Get<TextBlock>("Status").Text=completed?"Demo complete":"Demo stopped";
         Get<Ellipse>("Dot").Fill=completed?Brushes.Aquamarine:Brushes.Silver;
         Btn("Pause").Visibility=Visibility.Collapsed;
         Btn("StopTask").Content="\uE711";
         Btn("StopTask").ToolTip="Dismiss";
-        Get<TextBlock>("Hint").Text="What should I do?";
+        Get<TextBlock>("Hint").Text="Control computer";
         var scale=(ScaleTransform)Get<Border>("Progress").RenderTransform;
         scale.BeginAnimation(ScaleTransform.ScaleXProperty,null);
         scale.ScaleX=completed?1:0;
+        collapse.Start();
     }
 }

@@ -8,6 +8,9 @@ using System.IO;
 partial class Guide {
     void Snapshot(string name){
         var panel=(FrameworkElement)window.Content;
+        Get<DockPanel>("TaskPanel").InvalidateMeasure();
+        ((Border)panel).Child.InvalidateMeasure();
+        panel.InvalidateMeasure();
         panel.Measure(new Size(window.Width,double.PositiveInfinity));
         panel.Arrange(new Rect(0,0,window.Width,panel.DesiredSize.Height));
         panel.UpdateLayout();
@@ -22,6 +25,8 @@ partial class Guide {
     }
     void Test(){
         Snapshot("idle");
+        var bar=Get<Border>("Handle");
+        Check(Math.Abs(bar.ActualWidth-298)<=1 && Math.Abs(bar.ActualHeight-44)<=1,"Idle pill dimensions "+bar.RenderSize);
         Submit();
         Check(!active,"Empty request");
         input.Text="Open my latest project in VS Code";
@@ -38,6 +43,7 @@ partial class Guide {
         progress.BeginAnimation(ScaleTransform.ScaleXProperty,null);
         progress.ScaleX=ticks/90.0;
         Snapshot("task");
+        Check(Math.Abs(bar.ActualHeight-80)<=2,"Compact progress row "+bar.RenderSize);
         Finish(false);
         Check(!timer.IsEnabled && !active,"Stop");
         input.Text="Another demo";
